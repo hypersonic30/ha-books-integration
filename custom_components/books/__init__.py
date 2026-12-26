@@ -31,6 +31,7 @@ from .rescue import ImportRescue
 from .jobs import async_ensure_jobs, async_refresh_users
 from .tolino_move import async_move_account
 from .tolino_watch import TolinoWatcher
+from .toniebox import TonieJobs
 from .users import users_from_entry
 from .wishes import Wishes
 from .views import (
@@ -48,6 +49,7 @@ from .views import (
     TolinoAutoSendView,
     TolinoSyncView,
     TolinoView,
+    ToniesView,
 )
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
@@ -85,9 +87,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # HTTP views can't be unregistered; hass.data survives entry reloads, so
     # register them once per HA run.
     if not data.get("views_registered"):
-        for view in (ChaptarrProxyView, ChaptarrMediaView, AbsProxyView, AddBookView, RescueStatusView, PeopleView, ReleasesView, TagView, DownloadRemoveView, TolinoView, TolinoSyncView, TolinoAutoSendView, KomgaProxyView, MylarProxyView):
+        for view in (ChaptarrProxyView, ChaptarrMediaView, AbsProxyView, AddBookView, RescueStatusView, PeopleView, ReleasesView, TagView, DownloadRemoveView, ToniesView, TolinoView, TolinoSyncView, TolinoAutoSendView, KomgaProxyView, MylarProxyView):
             hass.http.register_view(view(hass))
         data["views_registered"] = True
+
+    if "toniebox" not in data:
+        data["toniebox"] = TonieJobs(hass)
+        await data["toniebox"].async_load()
 
     if "wishes" not in data:
         data["wishes"] = Wishes(hass)

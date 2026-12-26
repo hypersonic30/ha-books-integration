@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import base64
+from collections.abc import Callable
 from json import loads as json_loads
+from pathlib import Path
 from typing import Any
 
 import aiohttp
@@ -111,6 +113,28 @@ class _Client:
                 if len(body) > max_bytes:
                     raise UpstreamError(413, "file too large")
             return bytes(body), resp.headers
+
+    async def fetch_to(self, path: str, target: Path, *, max_bytes: int, on_bytes: Callable[[int], None] | None = None) -> int:
+        """GET a body of any size into a file (never held in memory); returns the number of bytes. No limit on the time it takes as long
+        as something arrives."""
+        run = self._hass.async_add_executor_job
+        async with self.session.get(
+            f"{self.base_url}{path}", headers=self.headers, timeout=aiohttp.ClientTimeout(total=None, sock_connect=REQUEST_TIMEOUT, sock_read=120),
+        ) as resp:
+            if resp.status >= 400:
+                raise UpstreamError(resp.status, (await resp.read())[:500].decode(errors="replace"))
+            handle, size = await run(target.open, "wb"), 0
+            try:
+                async for chunk in resp.content.iter_chunked(1024 * 1024):
+                    size += len(chunk)
+                    if size > max_bytes:
+                        raise UpstreamError(413, "file too large")
+                    await run(handle.write, chunk)
+                    if on_bytes:
+                        on_bytes(size)
+            finally:
+                await run(handle.close)
+        return size
 
     async def get(self, path: str, **kwargs: Any) -> Any:
         return await self.request("GET", path, **kwargs)

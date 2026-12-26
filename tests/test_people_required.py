@@ -13,7 +13,7 @@ ENDPOINTS = [
     ("get", "/api/books/chaptarr/queue"), ("get", "/api/books/chaptarr-media/MediaCover/1/poster.jpg"), ("get", "/api/books/abs/me"),
     ("get", "/api/books/komga/v1/series"), ("post", "/api/books/komga/v1/series/list"), ("get", "/api/books/mylar/getIndex"),
     ("post", "/api/books/mylar/addComic?id=1"), ("post", "/api/books/add"), ("get", "/api/books/tolino"), ("get", "/api/books/releases"), ("post", "/api/books/tolino"),
-    ("post", "/api/books/tolino-sync"), ("post", "/api/books/tolino-autosend"),
+    ("post", "/api/books/tolino-sync"), ("post", "/api/books/tolino-autosend"), ("get", "/api/books/toniebox"), ("post", "/api/books/toniebox"),
 ]
 
 

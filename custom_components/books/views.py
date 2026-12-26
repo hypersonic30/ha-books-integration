@@ -33,6 +33,7 @@ from .restriction import RESTRICTED, gate, is_restricted
 from .tags import SHARED_TAG, async_set_tag, person_tag
 from .users import NO_PERSON, access_denied, account_for_user, config_for, get_users, tolino_allowed, user_of
 from .tolino_send import SendError, async_send_to_tolino
+from .toniebox import TonieError, studio
 from .const import (
     CHAPTARR_ALLOWED_COMMANDS,
     CONF_ABS_TOKEN,
@@ -712,6 +713,66 @@ class TagView(HomeAssistantView):
         except (aiohttp.ClientError, TimeoutError) as exc:
             return web.json_response({"error": f"Cannot connect to Audiobookshelf: {exc}"}, status=503)
         return web.json_response({"tags": [t for t in tags if t in allowed]})
+
+
+class ToniesView(HomeAssistantView):
+    """The Toniebox (see toniebox.py). `enabled: false` when there is no teddyCloud, and for people with a restricted account: a figure
+    belongs to everybody at home.
+
+    GET /api/books/toniebox?item_id=… - the jobs of this book and the figures it is on
+    GET /api/books/toniebox?figures=1 - all figures, read live
+    POST {action: start, item_id, figure, accept_loss?} | {action: release, figure} | {action: name, figure, name} | {action: dismiss, job}"""
+
+    url = "/api/books/toniebox"
+    name = "api:books:toniebox"
+    requires_auth = True
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self._hass = hass
+
+    async def get(self, request: web.Request) -> web.Response:
+        me = user_of(request)
+        if access_denied(self._hass, me):
+            return web.json_response(NO_PERSON, status=403)
+        if is_restricted(self._hass, me) or studio(self._hass) is None:
+            return web.json_response({"enabled": False})
+        jobs = self._hass.data[DOMAIN]["toniebox"]
+        if not request.query.get("figures"):
+            return web.json_response({"enabled": True, **jobs.status(request.query.get("item_id") or "")})
+        try:
+            return web.json_response({"enabled": True, "figures": await jobs.async_figures()})
+        except TonieError as exc:
+            return web.json_response({"error": exc.message, "code": exc.code}, status=exc.status)
+
+    async def post(self, request: web.Request) -> web.Response:
+        me = user_of(request)
+        if access_denied(self._hass, me):
+            return web.json_response(NO_PERSON, status=403)
+        if is_restricted(self._hass, me):
+            return web.json_response(RESTRICTED, status=403)
+        try:
+            data = await request.json()
+        except ValueError:
+            data = None
+        if not isinstance(data, dict) or not all(isinstance(data.get(k, ""), str) for k in ("action", "item_id", "figure", "name", "job")):
+            return web.json_response({"error": "Invalid JSON", "code": "bad_request"}, status=400)
+        if studio(self._hass) is None:
+            return web.json_response({"error": "No teddyCloud is set up", "code": "not_configured"}, status=503)
+        jobs, action, figure = self._hass.data[DOMAIN]["toniebox"], data.get("action"), data.get("figure", "")
+        try:
+            if action == "start":
+                return web.json_response({"job": await jobs.async_start(me, data.get("item_id", ""), figure, data.get("accept_loss") is True)})
+            if action == "release":
+                await jobs.async_release(figure)
+            elif action == "name":
+                await jobs.async_name(figure, data.get("name", ""))
+            elif action == "dismiss":
+                await jobs.async_dismiss(data.get("job", ""))
+            else:
+                return web.json_response({"error": "Unknown action", "code": "bad_request"}, status=400)
+        except TonieError as exc:
+            return web.json_response({"error": exc.message, "code": exc.code}, status=exc.status)
+        return web.json_response({"ok": True})
 
 
 class RescueStatusView(HomeAssistantView):
