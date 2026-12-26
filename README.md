@@ -198,7 +198,10 @@ switches of the person), each with that person's Audiobookshelf account.
   select several books and add the tag, or tap the person chips under "Für wen?" in the book detail of the Books card). Saving the person checks that the Audiobookshelf user really is limited, and the check is repeated
   every few minutes: if it stops being true (or Audiobookshelf cannot be asked for an hour) the library closes for that person and the
   administrator gets a notice - it never falls back to the shared token. **Search, requests, downloads and the import notes of Chaptarr and
-  Mylar are closed for a restricted person** (the search shows every title with its blurb). Komga is **not** limited yet.
+  Mylar are closed for a restricted person** (the search shows every title with its blurb).
+  **Komga (manga)** opens for a restricted person only with their **own Komga key**, and only while Komga itself limits that user: share only
+  chosen libraries, or under restrictions *allow only* certain sharing labels or an age. *Exclude* is not enough, it leaves every series
+  without a label or age rating visible. Without an own key Komga stays closed for that person. (Before 0.24.0 Komga was not limited.)
 
 #### Thalia accounts from Home Assistant
 

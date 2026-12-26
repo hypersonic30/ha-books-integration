@@ -575,9 +575,9 @@ async def test_an_unreachable_abs_refuses_a_restricted_person_unless_it_was_veri
     aioclient_mock.get(f"{ABS}/api/libraries", json={"libraries": []}, headers=JSON)
     client = await login(cast["ben"])
     assert (await client.get("/api/books/abs/libraries")).status == 403                       # never verified: closed
-    hass.data[DOMAIN]["restriction"][cast["ben"].id] = {"at": time.time() - 600, "ok": True}  # verified 10 minutes ago: still held
+    hass.data[DOMAIN]["restriction"][cast["ben"].id] = {"at": time.time() - 600, "ok": True, "for": "abs-ben"}  # verified 10 minutes ago: still held
     assert (await client.get("/api/books/abs/libraries")).status == 200
-    hass.data[DOMAIN]["restriction"][cast["ben"].id] = {"at": time.time() - 7200, "ok": True} # two hours ago: too old
+    hass.data[DOMAIN]["restriction"][cast["ben"].id] = {"at": time.time() - 7200, "ok": True, "for": "abs-ben"} # two hours ago: too old
     assert (await client.get("/api/books/abs/libraries")).status == 403
 
 
@@ -597,12 +597,127 @@ async def test_search_requests_and_downloads_are_closed_for_a_restricted_person(
     assert (await (await client.get("/api/books/rescue")).json())["events"] == []
 
 
-async def test_other_people_and_komga_are_not_affected_by_somebody_elses_lock(hass, household, cast, login, aioclient_mock):
+async def test_other_people_are_not_affected_by_somebody_elses_lock(hass, household, cast, login, aioclient_mock):
     await _lock_ben(hass, household, cast)
     aioclient_mock.get(f"{CHAPTARR}/api/v1/queue", json={"records": []}, headers=JSON)
     aioclient_mock.get(f"{KOMGA}/api/v1/series", json={"content": []}, headers=JSON)
-    assert (await (await login(cast["anna"])).get("/api/books/chaptarr/queue")).status == 200                # Anna is not restricted
-    assert (await (await login(cast["ben"])).get("/api/books/komga/v1/series")).status == 200                # Komga is not touched yet
+    client = await login(cast["anna"])
+    assert (await client.get("/api/books/chaptarr/queue")).status == 200
+    assert (await client.get("/api/books/komga/v1/series")).status == 200
+    assert not [c for c in aioclient_mock.mock_calls if str(c[1]).endswith("/users/me")]                      # nothing to verify for Anna
+
+
+# The answers below are Komga 1.28.0's own (/api/v2/users/me), and `expected` is whether that user was kept from an unmarked series.
+KOMGA_OPEN = {"id": "k1", "email": "ben@example.org", "roles": ["PAGE_STREAMING", "USER"], "sharedAllLibraries": True, "sharedLibrariesIds": [],
+              "labelsAllow": [], "labelsExclude": []}
+KOMGA_KIDS = {**KOMGA_OPEN, "labelsAllow": ["kind"]}
+
+
+@pytest.mark.parametrize("me,expected", [
+    (KOMGA_OPEN, False), (KOMGA_KIDS, True),
+    ({**KOMGA_OPEN, "sharedAllLibraries": False, "sharedLibrariesIds": ["L1"]}, True),
+    ({**KOMGA_OPEN, "sharedAllLibraries": False}, True),
+    ({**KOMGA_OPEN, "ageRestriction": {"age": 12, "restriction": "ALLOW_ONLY"}}, True),
+    ({**KOMGA_OPEN, "ageRestriction": {"age": 18, "restriction": "EXCLUDE"}}, False),
+    ({**KOMGA_OPEN, "labelsExclude": ["erwachsen"]}, False),
+    ({**KOMGA_KIDS, "roles": ["ADMIN", "USER"]}, False), ({}, False), (None, False),
+])
+def test_what_counts_as_a_limited_komga_user(me, expected):
+    assert restriction.komga_limited(me) is expected
+
+
+def _series_calls(aioclient_mock):
+    return [c for c in aioclient_mock.mock_calls if "/api/v1/" in str(c[1])]
+
+
+async def test_a_restricted_person_reads_manga_with_their_own_limited_komga_user(hass, household, cast, login, aioclient_mock):
+    await _lock_ben(hass, household, cast)
+    aioclient_mock.get(f"{KOMGA}/api/v2/users/me", json=KOMGA_KIDS, headers=JSON)
+    aioclient_mock.get(f"{KOMGA}/api/v1/series", json={"content": []}, headers=JSON)
+    client = await login(cast["ben"])
+    for _ in range(3):
+        assert (await client.get("/api/books/komga/v1/series")).status == 200
+    assert all(c[3]["X-API-Key"] == "komga-ben" for c in aioclient_mock.mock_calls)
+    assert len(aioclient_mock.mock_calls) == 4                                                               # asked once, not before every page
+
+
+async def test_a_restricted_person_is_locked_out_of_komga_when_their_user_sees_everything(hass, household, cast, login, aioclient_mock):
+    await _lock_ben(hass, household, cast)
+    aioclient_mock.get(f"{KOMGA}/api/v2/users/me", json=KOMGA_OPEN, headers=JSON)
+    aioclient_mock.get(f"{KOMGA}/api/v1/series", json={"content": [{"id": "secret"}]}, headers=JSON)
+    aioclient_mock.get(f"{KOMGA}/api/v1/books/B1/pages/1", content=b"img")
+    client = await login(cast["ben"])
+    for path in ("v1/series", "v1/books/B1/pages/1"):
+        resp = await client.get(f"/api/books/komga/{path}")
+        assert resp.status == 403 and (await resp.json())["code"] == "restricted_unverified", path
+    assert not _series_calls(aioclient_mock)
+    notice = _async_get_or_create_notifications(hass)[f"books_restrict_{cast['ben'].id}_komga"]
+    assert "Komga-Benutzer von Ben" in notice["message"]
+    # the administrator repairs it: after the verdict has run out the person gets in and the notice goes away
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{KOMGA}/api/v2/users/me", json=KOMGA_KIDS, headers=JSON)
+    aioclient_mock.get(f"{KOMGA}/api/v1/series", json={"content": []}, headers=JSON)
+    hass.data[DOMAIN]["restriction"][f"{cast['ben'].id}_komga"]["at"] -= 600
+    assert (await client.get("/api/books/komga/v1/series")).status == 200
+    assert f"books_restrict_{cast['ben'].id}_komga" not in _async_get_or_create_notifications(hass)
+
+
+async def test_without_an_own_komga_key_komga_is_closed_and_the_shared_key_is_never_used(hass, household, cast, login, aioclient_mock):
+    await _lock_ben(hass, household, cast)
+    aioclient_mock.get(f"{KOMGA}/api/v2/users/me", json=KOMGA_KIDS, headers=JSON)
+    aioclient_mock.get(f"{KOMGA}/api/v1/series", json={"content": []}, headers=JSON)
+    client = await login(cast["ben"])
+    assert (await client.get("/api/books/komga/v1/series")).status == 200                                    # verified a moment ago ...
+    _set(hass, household, _ben(household, cast), komga_api_key="")                                           # ... then the key is taken away
+    await hass.async_block_till_done()
+    aioclient_mock.mock_calls.clear()
+    resp = await client.get("/api/books/komga/v1/series")
+    assert resp.status == 403 and (await resp.json())["code"] == "restricted" and not aioclient_mock.mock_calls
+
+
+async def test_another_komga_key_is_verified_anew(hass, household, cast, login, aioclient_mock):
+    await _lock_ben(hass, household, cast)
+    aioclient_mock.get(f"{KOMGA}/api/v2/users/me", json=KOMGA_KIDS, headers=JSON)
+    aioclient_mock.get(f"{KOMGA}/api/v1/series", json={"content": []}, headers=JSON)
+    client = await login(cast["ben"])
+    assert (await client.get("/api/books/komga/v1/series")).status == 200
+    _set(hass, household, _ben(household, cast), komga_api_key="komga-other")
+    await hass.async_block_till_done()
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{KOMGA}/api/v2/users/me", json=KOMGA_OPEN, headers=JSON)
+    aioclient_mock.get(f"{KOMGA}/api/v1/series", json={"content": []}, headers=JSON)
+    assert (await client.get("/api/books/komga/v1/series")).status == 403 and not _series_calls(aioclient_mock)
+
+
+async def test_an_unreachable_komga_refuses_unless_it_was_verified_a_moment_ago(hass, household, cast, login, aioclient_mock):
+    await _lock_ben(hass, household, cast)
+    aioclient_mock.get(f"{KOMGA}/api/v2/users/me", exc=aiohttp.ClientConnectionError())
+    aioclient_mock.get(f"{KOMGA}/api/v1/series", json={"content": []}, headers=JSON)
+    client, slot = await login(cast["ben"]), f"{cast['ben'].id}_komga"
+    assert (await client.get("/api/books/komga/v1/series")).status == 403
+    for age, status in ((600, 200), (7200, 403)):
+        hass.data[DOMAIN]["restriction"][slot] = {"at": time.time() - age, "ok": True, "for": "komga-ben"}
+        assert (await client.get("/api/books/komga/v1/series")).status == status
+
+
+async def test_a_revoked_komga_key_closes_komga_at_once(hass, household, cast, login, aioclient_mock):
+    await _lock_ben(hass, household, cast)
+    aioclient_mock.get(f"{KOMGA}/api/v2/users/me", status=401, json={"message": "Unauthorized"}, headers=JSON)
+    aioclient_mock.get(f"{KOMGA}/api/v1/series", json={"content": []}, headers=JSON)
+    client, slot = await login(cast["ben"]), f"{cast['ben'].id}_komga"
+    hass.data[DOMAIN]["restriction"] = {slot: {"at": time.time() - 600, "ok": True, "for": "komga-ben"}}      # good until just now
+    assert (await client.get("/api/books/komga/v1/series")).status == 403 and not _series_calls(aioclient_mock)
+
+
+async def test_a_locked_komga_does_not_close_audiobookshelf_and_the_other_way_round(hass, household, cast, login, aioclient_mock):
+    await _lock_ben(hass, household, cast)
+    aioclient_mock.get(f"{ABS}/api/me", json=LIMITED_ME, headers=JSON)
+    aioclient_mock.get(f"{ABS}/api/libraries", json={"libraries": []}, headers=JSON)
+    aioclient_mock.get(f"{KOMGA}/api/v2/users/me", json=KOMGA_OPEN, headers=JSON)
+    client = await login(cast["ben"])
+    assert (await client.get("/api/books/komga/v1/series")).status == 403
+    assert (await client.get("/api/books/abs/libraries")).status == 200
+    assert (await client.get("/api/books/komga/v1/series")).status == 403                                    # one verdict never answers for the other
 
 
 async def test_the_people_endpoint_tells_a_restricted_person_only_about_themselves(hass, household, cast, login):
@@ -630,8 +745,20 @@ async def test_the_person_form_checks_the_lock(hass, household, cast, aioclient_
     aioclient_mock.get(f"{KOMGA}/api/v2/users/me", json={"email": "x", "roles": []}, headers=JSON)
     _bridge_knows(aioclient_mock, "default")
     aioclient_mock.get(f"{ABS}/api/me", json={**LIMITED_ME, "username": "lena"}, headers=JSON)
+    # an own Komga key must belong to a limited user as well; no key at all is fine (Komga is then closed for this person)
+    aioclient_mock.clear_requests()
+    _bridge_knows(aioclient_mock, "default")
+    aioclient_mock.get(f"{ABS}/api/me", json={**LIMITED_ME, "username": "lena"}, headers=JSON)
+    aioclient_mock.get(f"{KOMGA}/api/v2/users/me", json=KOMGA_OPEN, headers=JSON)
+    assert (await save(abs_token="abs-lena", komga_api_key="komga-lena"))["errors"] == {"komga_api_key": "restrict_komga_not_limited"}
     result = await save(abs_token="abs-lena")
     assert result["type"] == "abort" and household.subentries[sub.subentry_id].data["restrict_books"] is True
+    aioclient_mock.clear_requests()
+    _bridge_knows(aioclient_mock, "default")
+    aioclient_mock.get(f"{ABS}/api/me", json={**LIMITED_ME, "username": "lena"}, headers=JSON)
+    aioclient_mock.get(f"{KOMGA}/api/v2/users/me", json=KOMGA_KIDS, headers=JSON)
+    assert (await save(abs_token="abs-lena", komga_api_key="komga-lena"))["type"] == "abort"
+    assert household.subentries[sub.subentry_id].data["komga_api_key"] == "komga-lena"
 
 
 # --- tagging from the card: release a book for a person or for everybody -----------------------------------------------------------------

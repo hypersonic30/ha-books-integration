@@ -27,7 +27,7 @@ from .notify_helper import async_push, unknown_targets
 from .tolino_move import async_rename_default
 from .tolino_send import _bridge_error
 from .users import tolino_accounts, tolino_user_id
-from .restriction import abs_limited
+from .restriction import abs_limited, komga_key_limited
 from .const import (
     CONF_TOLINO_ACCOUNT,
     DEFAULT_TOLINO_ACCOUNT,
@@ -515,6 +515,9 @@ class UserSubentryFlow(ConfigSubentryFlow):
                 errors[CONF_RESTRICT_BOOKS] = "restrict_needs_abs_token"
             elif CONF_ABS_TOKEN not in errors and await abs_limited(self.hass, data[CONF_ABS_TOKEN]) is not True:
                 errors[CONF_RESTRICT_BOOKS] = "restrict_abs_not_limited"
+            # Komga: no own key = closed for this person (nothing to check); an own key must belong to a limited user.
+            if data[CONF_KOMGA_API_KEY] and CONF_KOMGA_API_KEY not in errors and await komga_key_limited(self.hass, data[CONF_KOMGA_API_KEY]) is not True:
+                errors[CONF_KOMGA_API_KEY] = "restrict_komga_not_limited"
         if data[CONF_USER_TOLINO] and not cfg.get(CONF_TOLINO_URL):
             errors[CONF_USER_TOLINO] = "tolino_bridge_required"
         # Every person with a Tolino has their own Thalia account in the bridge (an empty name = the default account).
