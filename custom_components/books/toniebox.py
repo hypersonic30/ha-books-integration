@@ -159,7 +159,7 @@ class TonieJobs:
         for f in figures:
             key = f"{f['server']}:{f['ruid']}"
             link = self.links.get(key)
-            if link and link["source"] != f["source"]:              # changed or released in teddyCloud itself
+            if link and (link["source"] != f["source"] or not f["playable"]):      # changed, released or deleted in teddyCloud itself
                 stale.append(key)
                 link = None
             out.append({"id": key, "kind": f["kind"], "name": f["name"], "short": f["short"], "picture": f["picture"], "last": f["last"],
@@ -301,12 +301,12 @@ class TonieJobs:
                 taf = await self._ask(box.async_convert(server, book["name"], parts, progress))
             finally:
                 await self._hass.async_add_executor_job(shutil.rmtree, work, True)
-            try:
-                cover = await abs_client.fetch_bytes(f"/items/{job['item_id']}/cover?format=jpeg&width=400", max_bytes=5_000_000, timeout=30)
-            except (UpstreamError, aiohttp.ClientError, TimeoutError):
-                cover = None
-            await box.async_describe(server, taf, book["key"], book["title"], book["author"], book["titles"], cover)
         self._set("assign", 0)
+        try:
+            cover = await abs_client.fetch_bytes(f"/items/{job['item_id']}/cover?format=jpeg&width=400", max_bytes=5_000_000, timeout=30)
+        except (UpstreamError, aiohttp.ClientError, TimeoutError):
+            cover = None
+        await box.async_describe(server, taf, book["key"], book["title"], book["author"], book["titles"], cover)     # also after a restart
         source = await self._ask(box.async_assign(server, ruid, book["name"]))
         self.links[job["figure"]] = {"item_id": job["item_id"], "title": book["title"], "figure": job["figure_name"], "source": source}
         _LOGGER.info("books: '%s' is on the figure %s", book["title"], job["figure_name"])

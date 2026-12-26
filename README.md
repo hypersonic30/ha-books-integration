@@ -62,6 +62,19 @@ no entities; with one it adds a few status entities (below).
 - **tolino (optional)** — send ebooks to the tolino Cloud, automatically if you like, and carry reading progress both ways; one Thalia
   account per person through the bridge.
 
+### Audiobooks on Toniebox figures (optional)
+
+With the [TeddyCloud integration](https://github.com/hypersonic30/ha-teddycloud-integration) (2.1.0 or newer) in the same Home Assistant, the
+card's detail sheet of an audiobook gets the button "Auf die Toniebox". Choose a figure, and Home Assistant fetches the book from
+Audiobookshelf, hands it to teddyCloud, waits for the conversion (roughly 20 times faster than playing it) and puts it on the figure.
+
+- Chapters stay chapters. A single M4B is cut at its chapter marks without re-encoding; more than 99 chapters (teddyCloud's limit) are joined.
+- "Lösen" brings back what the figure played before. For an original figure whose content teddyCloud has not stored, there is a warning first.
+- Jobs run one after the other and survive a restart of Home Assistant. If it took longer than a minute, the person who started it gets a push.
+- Home Assistant needs free disk space of up to twice the size of the book while it works. The converted books stay in teddyCloud's library
+  in the folder `hoerbuecher`; delete them there when you do not need them any more.
+- People with a restricted account (child protection) do not see the button.
+
 ## Security at a glance
 
 - Every request needs a Home Assistant login **and a person**; each proxy has a strict allow-list (Chaptarr, Audiobookshelf, Komga, Mylar); paths with
@@ -265,6 +278,7 @@ Change anything later with the integration's **Reconfigure** action; it applies 
 | `/api/books/mylar/{command}` | Mylar3 `/api?cmd={command}` — search, add, queue volumes, remove a series (`delComic`: database only, files stay) (allow-list per command and parameter; slow searches answer `202` and run in the background) |
 | `POST /api/books/downloads/remove` `{queue_id | book_id, blocklist?, remove_book?, remove_author?}` | the trash button of the Books card's download list: takes a Chaptarr queue entry off the downloader (and by default onto the blocklist, without a new search) and optionally deletes the book / the author with his whole catalog - only when no file of them exists; imported files are never deleted. Not for locked people |
 | `POST /api/books/tags` `{item_id, tag, tagged}` | release a book for a person (`für NAME`) or for everybody (`für alle`) or take it back; only these tags, never for locked people; written with the shared Audiobookshelf user (needs "update") |
+| `/api/books/toniebox` | audiobook on a Toniebox figure (needs the TeddyCloud integration): `GET ?item_id=` the jobs of a book and the figures it is on, `GET ?figures=1` all figures, `POST {action: start\|release\|name\|dismiss, …}`. `enabled: false` without teddyCloud and for locked people |
 | `GET /api/books/releases` | new and announced books by the library's authors: `key`, `title`, `author`, `series`, `date`, `released`, `media_types`, `have`, `wanted`, `cover`; read from Chaptarr at most every 6 hours. Not for locked people |
 | `GET /api/books/people` | the people with their tag (`name`, `tag`, `me`) and `restricted` (the asker is locked; then only themselves are listed) - what the card's person chips and tabs are built from |
 | `GET /api/books/tolino` | status of the asking person's tolino account (`enabled` is false for people without a tolino; `reachable`, `logged_in`, `error`, `sent`) |

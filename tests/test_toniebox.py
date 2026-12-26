@@ -81,7 +81,7 @@ class FakeStudio:
 
     def __init__(self):
         self.servers = {"srv": object()}
-        self.figures = {f: {"server": "srv", "ruid": f[4:], "short": s, "kind": k, "name": n, "picture": None, "last": False, "source": "",
+        self.figures = {f: {"server": "srv", "ruid": f[4:], "short": s, "kind": k, "name": n, "picture": None, "last": False, "source": "", "playable": True,
                             "content": None, "own": False, "original_safe": safe}
                         for f, s, k, n, safe in ((FIG, "BBAA", "original", "Aladdin", True), (BLANK, "2211", "blank", "", None))}
         self.done, self.gate, self.fail, self.calls, self.files = {}, asyncio.Event(), None, [], []
@@ -228,6 +228,14 @@ async def test_change_made_in_teddycloud_is_noticed(hass, client, cloud):
     assert not [c for c in cloud.calls if c[0] == "release"]                              # not ours: left alone
 
 
+async def test_book_deleted_in_teddycloud_is_noticed(hass, client, cloud):
+    await _post(client, action="start", item_id="b1", figure=FIG)
+    await _settle(hass)
+    cloud.figures[FIG]["playable"] = False
+    await client.get(URL + "?figures=1")
+    assert (await _status(client))["figures"] == []
+
+
 async def test_original_without_a_copy_needs_a_clear_yes(hass, client, cloud):
     cloud.figures[FIG]["original_safe"] = False
     status, body = await _post(client, action="start", item_id="b1", figure=FIG)
@@ -303,6 +311,13 @@ async def test_job_goes_on_after_a_restart(hass, client, cloud, hass_storage):
     await again.async_load()
     await _settle(hass)
     assert (await _status(client))["figures"] and again.jobs == []
+
+
+async def test_finished_in_teddycloud_while_home_assistant_was_down(hass, client, cloud):
+    cloud.done[describe_book(item())["name"]] = "TAF"
+    await _post(client, action="start", item_id="b1", figure=FIG)
+    await _settle(hass)
+    assert [c[0] for c in cloud.calls] == ["describe"] and (await _status(client))["figures"]       # nothing converted, but it has its title
 
 
 async def test_push_when_it_took_a_while(hass, cloud, shelf, hass_client, monkeypatch):
