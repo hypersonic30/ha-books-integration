@@ -613,6 +613,29 @@ class PeopleView(HomeAssistantView):
         return web.json_response({"people": people, "restricted": restricted, "can_tag": not restricted, "shared_tag": SHARED_TAG})
 
 
+class ReleasesView(HomeAssistantView):
+    """GET /api/books/releases — new and announced books by the authors of the library (see releases.py)."""
+
+    url = "/api/books/releases"
+    name = "api:books:releases"
+    requires_auth = True
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self._hass = hass
+
+    async def get(self, request: web.Request) -> web.Response:
+        if access_denied(self._hass, user_of(request)):
+            return web.json_response(NO_PERSON, status=403)
+        if (blocked := await gate(self._hass, user_of(request), "Chaptarr")) is not None:
+            return web.json_response(blocked, status=403)
+        try:
+            return web.json_response({"releases": await self._hass.data[DOMAIN]["releases"].async_list()})
+        except UpstreamError as exc:
+            return web.json_response({"error": f"Chaptarr: HTTP {exc.status}"}, status=502)
+        except (aiohttp.ClientError, TimeoutError) as exc:
+            return web.json_response({"error": f"Cannot connect to Chaptarr: {exc}"}, status=503)
+
+
 class DownloadRemoveView(HomeAssistantView):
     """POST /api/books/downloads/remove {queue_id | book_id, blocklist?, remove_book?, remove_author?} — the trash button of the Books card's download
     list (see downloads.py for what is, and what is never, removed)."""

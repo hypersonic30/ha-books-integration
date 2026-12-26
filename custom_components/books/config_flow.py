@@ -52,6 +52,7 @@ from .const import (
     CONF_KOMGA_URL,
     CONF_MYLAR_API_KEY,
     CONF_MYLAR_URL,
+    CONF_NOTIFY_RELEASES,
     CONF_NOTIFY_SERVICE,
     CONF_NZBGET_PASSWORD,
     CONF_NZBGET_URL,
@@ -453,6 +454,7 @@ class UserSubentryFlow(ConfigSubentryFlow):
             vol.Optional(CONF_KOMGA_API_KEY, description={"suggested_value": shown.get(CONF_KOMGA_API_KEY, "")}): _PASSWORD,
             vol.Optional(CONF_ABS_TOKEN, description={"suggested_value": shown.get(CONF_ABS_TOKEN, "")}): _PASSWORD,
             vol.Optional(CONF_NOTIFY_SERVICE, description={"suggested_value": shown.get(CONF_NOTIFY_SERVICE, "")}): str,
+            vol.Required(CONF_NOTIFY_RELEASES, default=bool(shown.get(CONF_NOTIFY_RELEASES, False))): bool,
             vol.Required(CONF_USER_TOLINO, default=bool(shown.get(CONF_USER_TOLINO, False))): bool,
             vol.Optional(CONF_TOLINO_ACCOUNT, description={"suggested_value": shown.get(CONF_TOLINO_ACCOUNT, "")}): (
                 SelectSelector(SelectSelectorConfig(options=[SelectOptionDict(value=n, label=n) for n in accounts],
@@ -480,6 +482,7 @@ class UserSubentryFlow(ConfigSubentryFlow):
             CONF_KOMGA_API_KEY: (user_input.get(CONF_KOMGA_API_KEY) or "").strip(),
             CONF_ABS_TOKEN: (user_input.get(CONF_ABS_TOKEN) or "").strip(),
             CONF_NOTIFY_SERVICE: (user_input.get(CONF_NOTIFY_SERVICE) or "").strip(),
+            CONF_NOTIFY_RELEASES: bool(user_input.get(CONF_NOTIFY_RELEASES)),
             CONF_USER_TOLINO: bool(user_input.get(CONF_USER_TOLINO)),
             CONF_TOLINO_ACCOUNT: (user_input.get(CONF_TOLINO_ACCOUNT) or "").strip(),
             CONF_AUTO_SEND: bool(user_input.get(CONF_AUTO_SEND)),
@@ -534,6 +537,10 @@ class UserSubentryFlow(ConfigSubentryFlow):
             errors.setdefault(CONF_SYNC_PROGRESS_WRITE, "sync_progress_required")
         if data[CONF_NOTIFY_SERVICE] and unknown_targets(self.hass, data[CONF_NOTIFY_SERVICE]):
             errors[CONF_NOTIFY_SERVICE] = "notify_unknown"
+        if data[CONF_NOTIFY_RELEASES] and data[CONF_RESTRICT_BOOKS]:
+            errors[CONF_NOTIFY_RELEASES] = "releases_restricted"          # it would name books nobody released for this person
+        elif data[CONF_NOTIFY_RELEASES] and not data[CONF_NOTIFY_SERVICE]:
+            errors[CONF_NOTIFY_RELEASES] = "releases_need_notify"
         people = {u.id: u.name for u in await self.hass.auth.async_get_users()}
         data["_title"] = people.get(data[CONF_HA_USER]) or data[CONF_HA_USER]
         return data, errors

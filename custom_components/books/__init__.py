@@ -16,6 +16,7 @@ from .const import (
     AUTO_SEND_INTERVAL_SECONDS,
     FALLBACK_INTERVAL_SECONDS,
     IMPORT_INTERVAL_SECONDS,
+    RELEASES_INTERVAL_SECONDS,
     WISH_INTERVAL_SECONDS,
     CONF_DEBUG_LOGGING,
     DEFAULT_TOLINO_ACCOUNT,
@@ -25,6 +26,7 @@ from .const import (
 )
 from .api import TolinoBridgeClient
 from .chaptarr_fallback import ChaptarrFallbackSearch
+from .releases import Releases
 from .rescue import ImportRescue
 from .jobs import async_ensure_jobs, async_refresh_users
 from .tolino_move import async_move_account
@@ -38,6 +40,7 @@ from .views import (
     ChaptarrProxyView,
     DownloadRemoveView,
     PeopleView,
+    ReleasesView,
     TagView,
     RescueStatusView,
     KomgaProxyView,
@@ -82,7 +85,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # HTTP views can't be unregistered; hass.data survives entry reloads, so
     # register them once per HA run.
     if not data.get("views_registered"):
-        for view in (ChaptarrProxyView, ChaptarrMediaView, AbsProxyView, AddBookView, RescueStatusView, PeopleView, TagView, DownloadRemoveView, TolinoView, TolinoSyncView, TolinoAutoSendView, KomgaProxyView, MylarProxyView):
+        for view in (ChaptarrProxyView, ChaptarrMediaView, AbsProxyView, AddBookView, RescueStatusView, PeopleView, ReleasesView, TagView, DownloadRemoveView, TolinoView, TolinoSyncView, TolinoAutoSendView, KomgaProxyView, MylarProxyView):
             hass.http.register_view(view(hass))
         data["views_registered"] = True
 
@@ -91,6 +94,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await data["wishes"].async_load()
     entry.async_on_unload(
         async_track_time_interval(hass, data["wishes"].async_tick, timedelta(seconds=WISH_INTERVAL_SECONDS))
+    )
+
+    if "releases" not in data:
+        data["releases"] = Releases(hass)
+        await data["releases"].async_load()
+    entry.async_on_unload(
+        async_track_time_interval(hass, data["releases"].async_tick, timedelta(seconds=RELEASES_INTERVAL_SECONDS))
     )
 
     if "chaptarr_fallback" not in data:

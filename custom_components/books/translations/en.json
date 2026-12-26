@@ -170,6 +170,7 @@
             "komga_api_key": "Komga API key (optional)",
             "abs_token": "Audiobookshelf token (optional)",
             "notify_service": "Notification (optional)",
+            "notify_releases": "Announce new books",
             "tolino": "Uses the Tolino bridge",
             "notify_test": "Send a test message",
             "auto_send": "Send new ebooks automatically",
@@ -186,6 +187,7 @@
             "komga_api_key": "Komga -> Account Settings -> API Keys of this person. Empty = the shared account from the main settings.",
             "abs_token": "Audiobookshelf -> this person's user -> API token. Empty = the shared account from the main settings.",
             "notify_service": "e.g. notify.mobile_app_annas_phone - this is where \"your book is here\" goes. Separate several with commas.",
+            "notify_releases": "Sends a push on the day a new book by an author of your library comes out (dates from Chaptarr). Needs a notification target. Books that are already out when you switch this on are not reported.",
             "tolino": "Shows \"send to tolino\" and runs auto-send and progress sync with this person's account. Needs a bridge in the main settings.",
             "notify_test": "Sends a test message to the notification target when saving.",
             "auto_send": "New ebooks in Audiobookshelf are sent to this tolino automatically. Only books added AFTER you switch it on. Needs \"Uses the Tolino bridge\".",
@@ -205,6 +207,7 @@
             "komga_api_key": "Komga API key (optional)",
             "abs_token": "Audiobookshelf token (optional)",
             "notify_service": "Notification (optional)",
+            "notify_releases": "Announce new books",
             "tolino": "Uses the Tolino bridge",
             "notify_test": "Send a test message",
             "auto_send": "Send new ebooks automatically",
@@ -220,6 +223,7 @@
             "komga_api_key": "Komga -> Account Settings -> API Keys of this person. Empty = the shared account from the main settings.",
             "abs_token": "Audiobookshelf -> this person's user -> API token. Empty = the shared account from the main settings.",
             "notify_service": "e.g. notify.mobile_app_annas_phone - this is where \"your book is here\" goes. Separate several with commas.",
+            "notify_releases": "Sends a push on the day a new book by an author of your library comes out (dates from Chaptarr). Needs a notification target. Books that are already out when you switch this on are not reported.",
             "tolino": "Shows \"send to tolino\" and runs auto-send and progress sync with this person's account. Needs a bridge in the main settings.",
             "notify_test": "Sends a test message to the notification target when saving.",
             "auto_send": "New ebooks in Audiobookshelf are sent to this tolino automatically. Only books added AFTER you switch it on. Needs \"Uses the Tolino bridge\".",
@@ -251,7 +255,9 @@
         "komga_admin": "This is the key of a Komga administrator. Use a dedicated user without admin rights (the cards only need to read).",
         "abs_admin": "This is the token of an Audiobookshelf administrator. Use a restricted user (the cards only need to read and listen).",
         "restrict_needs_abs_token": "Needs this person's own Audiobookshelf token (field above)",
-        "restrict_abs_not_limited": "This Audiobookshelf user is not limited to tags. In Audiobookshelf switch off access to all tags for this user and choose the allowed tags."
+        "restrict_abs_not_limited": "This Audiobookshelf user is not limited to tags. In Audiobookshelf switch off access to all tags for this user and choose the allowed tags.",
+        "releases_need_notify": "Enter a notification target first, otherwise there is nowhere to send the message.",
+        "releases_restricted": "Not possible together with the book lock (Kinderschutz): the message would name books that are not released for this person."
       },
       "abort": {
         "no_users_left": "Every Home Assistant user is already added",

@@ -701,3 +701,23 @@ async def test_a_restricted_person_cannot_remove_anything_from_the_download_list
     assert resp.status == 403 and (await resp.json())["code"] == "restricted" and not aioclient_mock.mock_calls
     ok = await (await login(cast["anna"])).post("/api/books/downloads/remove", json={"queue_id": 1})      # an ordinary person can
     assert ok.status == 200
+
+
+async def test_the_person_form_checks_the_release_push(hass, household, cast, aioclient_mock):
+    aioclient_mock.get(f"{KOMGA}/api/v2/users/me", json={"email": "x", "roles": []}, headers=JSON)
+    aioclient_mock.get(f"{ABS}/api/me", json={"username": "ben", "type": "user", "itemTagsSelected": ["für Ben"], "permissions": {
+        "accessAllTags": False, "selectedTagsNotAccessible": False}}, headers=JSON)
+    async_mock_service(hass, "notify", "ben_phone")
+    _bridge_knows(aioclient_mock, "default")
+    base = {"komga_api_key": "", "abs_token": "", "notify_service": "", "tolino": False, "auto_send": False, "import_tolino": False,
+            "sync_progress": False, "sync_progress_write": False, "notify_test": False, "restrict_books": False, "notify_releases": True}
+    sub = _ben(household, cast)
+
+    async def save(**extra):
+        flow = await hass.config_entries.subentries.async_init((household.entry_id, "user"), context={"source": config_entries.SOURCE_RECONFIGURE, "subentry_id": sub.subentry_id})
+        return await hass.config_entries.subentries.async_configure(flow["flow_id"], {**base, **extra})
+
+    assert (await save())["errors"] == {"notify_releases": "releases_need_notify"}
+    assert (await save(notify_service="notify.ben_phone", restrict_books=True, abs_token="abs-ben"))["errors"] == {"notify_releases": "releases_restricted"}
+    assert (await save(notify_service="notify.ben_phone"))["type"] == "abort"                                  # saved
+    assert _ben(household, cast).data["notify_releases"] is True

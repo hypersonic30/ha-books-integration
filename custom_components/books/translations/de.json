@@ -170,6 +170,7 @@
             "komga_api_key": "Komga-API-Schlüssel (optional)",
             "abs_token": "Audiobookshelf-Token (optional)",
             "notify_service": "Benachrichtigung (optional)",
+            "notify_releases": "Neuerscheinungen melden",
             "tolino": "Nutzt die Tolino-Bridge",
             "notify_test": "Testnachricht senden",
             "auto_send": "Neue E-Books automatisch senden",
@@ -186,6 +187,7 @@
             "komga_api_key": "Komga → Kontoeinstellungen → API-Schlüssel dieser Person. Leer = das gemeinsame Konto aus den Haupteinstellungen.",
             "abs_token": "Audiobookshelf → Benutzer dieser Person → API-Token. Leer = das gemeinsame Konto aus den Haupteinstellungen.",
             "notify_service": "z. B. notify.mobile_app_annas_handy – dorthin geht „dein Buch ist da“. Mehrere mit Komma trennen.",
+            "notify_releases": "Schickt am Erscheinungstag eine Nachricht, wenn ein neues Buch eines Autors aus deiner Bibliothek herauskommt (Termine aus Chaptarr). Braucht ein Benachrichtigungsziel. Was beim Einschalten schon erschienen ist, wird nicht gemeldet.",
             "tolino": "Zeigt „An tolino senden“ und nutzt Auto-Senden und Fortschrittsabgleich mit dem Konto dieser Person. Setzt eine Bridge in den Haupteinstellungen voraus.",
             "notify_test": "Schickt beim Speichern eine Testnachricht an die Benachrichtigung.",
             "auto_send": "Neue E-Books in Audiobookshelf gehen automatisch an dieses tolino. Nur Bücher, die NACH dem Einschalten dazukommen. Braucht „Nutzt die Tolino-Bridge“.",
@@ -205,6 +207,7 @@
             "komga_api_key": "Komga-API-Schlüssel (optional)",
             "abs_token": "Audiobookshelf-Token (optional)",
             "notify_service": "Benachrichtigung (optional)",
+            "notify_releases": "Neuerscheinungen melden",
             "tolino": "Nutzt die Tolino-Bridge",
             "notify_test": "Testnachricht senden",
             "auto_send": "Neue E-Books automatisch senden",
@@ -220,6 +223,7 @@
             "komga_api_key": "Komga → Kontoeinstellungen → API-Schlüssel dieser Person. Leer = das gemeinsame Konto aus den Haupteinstellungen.",
             "abs_token": "Audiobookshelf → Benutzer dieser Person → API-Token. Leer = das gemeinsame Konto aus den Haupteinstellungen.",
             "notify_service": "z. B. notify.mobile_app_annas_handy – dorthin geht „dein Buch ist da“. Mehrere mit Komma trennen.",
+            "notify_releases": "Schickt am Erscheinungstag eine Nachricht, wenn ein neues Buch eines Autors aus deiner Bibliothek herauskommt (Termine aus Chaptarr). Braucht ein Benachrichtigungsziel. Was beim Einschalten schon erschienen ist, wird nicht gemeldet.",
             "tolino": "Zeigt „An tolino senden“ und nutzt Auto-Senden und Fortschrittsabgleich mit dem Konto dieser Person. Setzt eine Bridge in den Haupteinstellungen voraus.",
             "notify_test": "Schickt beim Speichern eine Testnachricht an die Benachrichtigung.",
             "auto_send": "Neue E-Books in Audiobookshelf gehen automatisch an dieses tolino. Nur Bücher, die NACH dem Einschalten dazukommen. Braucht „Nutzt die Tolino-Bridge“.",
@@ -251,7 +255,9 @@
         "komga_admin": "Das ist der Schlüssel eines Komga-Administrators. Nimm einen eigenen Benutzer ohne Admin-Rechte (die Cards brauchen nur Lesen).",
         "abs_admin": "Das ist das Token eines Audiobookshelf-Administrators. Nimm einen eingeschränkten Benutzer (die Cards brauchen nur Lesen und Hören).",
         "restrict_needs_abs_token": "Braucht den eigenen Audiobookshelf-Token dieser Person (Feld oben)",
-        "restrict_abs_not_limited": "Dieser Audiobookshelf-Benutzer ist nicht auf Tags beschränkt. In Audiobookshelf beim Benutzer den Zugriff auf alle Tags ausschalten und die erlaubten Tags wählen."
+        "restrict_abs_not_limited": "Dieser Audiobookshelf-Benutzer ist nicht auf Tags beschränkt. In Audiobookshelf beim Benutzer den Zugriff auf alle Tags ausschalten und die erlaubten Tags wählen.",
+        "releases_need_notify": "Bitte zuerst ein Benachrichtigungsziel eintragen, sonst kann die Nachricht nirgends ankommen.",
+        "releases_restricted": "Geht nicht zusammen mit dem Kinderschutz: Die Nachricht würde Bücher nennen, die für diese Person nicht freigegeben sind."
       },
       "abort": {
         "no_users_left": "Alle Home-Assistant-Benutzer sind schon angelegt",

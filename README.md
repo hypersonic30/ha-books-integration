@@ -54,6 +54,9 @@ no entities; with one it adds a few status entities (below).
   NZBGet under whichever of Chaptarr's own audiobook/ebook categories fits the book, read live from Chaptarr itself (never
   configured separately, so it can't drift out of sync), so Chaptarr imports it exactly as if it had found it itself. Needs
   Prowlarr and NZBGet credentials in the settings; see below.
+- **New books by your authors** — `GET /api/books/releases` lists what came out in the last 90 days and what is announced for the next year, taken from
+  Chaptarr's catalogue (release dates of every book of its authors, asked for or not) and limited to authors that are in your Audiobookshelf library.
+  A person can switch on a push for the day a book comes out ("Announce new books").
 - **Manga (optional)** — proxies for Komga (reading, progress) and Mylar3 (search, add, download) with strict allow-lists; see below.
 - **People (optional)** — every Home Assistant user can have their own Komga/Audiobookshelf account, notify target and tolino account.
 - **tolino (optional)** — send ebooks to the tolino Cloud, automatically if you like, and carry reading progress both ways; one Thalia
@@ -162,6 +165,9 @@ switches of the person), each with that person's Audiobookshelf account.
 - A push "Neu in der Bibliothek" goes to the person who asked for a book or manga volume when it arrives (also fired as the event
   `books_wish_fulfilled`). Books are recognised by title and author - a comparison, not a hard link - manga volumes exactly. Nobody is told
   what the others load.
+- **New books** (switch "Announce new books" of the person, off by default): one push on the day a book by an author of the library comes out, between 9 and
+  20 o'clock, several books in one message. What was already out when the switch was turned on is not reported, nor is a book that is in the library or
+  already being searched for. Not available together with the child protection, because the message would name books nobody released for that person.
 - **One library, a tag per person**: when a book somebody asked for arrives in Audiobookshelf it gets the tag `für NAME` (the person's name),
   so the Books card can show *Alle / Für mich / each person* as chips. Books without such a tag (the existing stock, or loaded in Chaptarr
   directly) are for everybody. The tags are written by the integration with the shared Audiobookshelf user of the main settings - **that
@@ -256,6 +262,7 @@ Change anything later with the integration's **Reconfigure** action; it applies 
 | `/api/books/mylar/{command}` | Mylar3 `/api?cmd={command}` — search, add, queue volumes, remove a series (`delComic`: database only, files stay) (allow-list per command and parameter; slow searches answer `202` and run in the background) |
 | `POST /api/books/downloads/remove` `{queue_id | book_id, blocklist?, remove_book?, remove_author?}` | the trash button of the Books card's download list: takes a Chaptarr queue entry off the downloader (and by default onto the blocklist, without a new search) and optionally deletes the book / the author with his whole catalog - only when no file of them exists; imported files are never deleted. Not for locked people |
 | `POST /api/books/tags` `{item_id, tag, tagged}` | release a book for a person (`für NAME`) or for everybody (`für alle`) or take it back; only these tags, never for locked people; written with the shared Audiobookshelf user (needs "update") |
+| `GET /api/books/releases` | new and announced books by the library's authors: `key`, `title`, `author`, `series`, `date`, `released`, `media_types`, `have`, `wanted`, `cover`; read from Chaptarr at most every 6 hours. Not for locked people |
 | `GET /api/books/people` | the people with their tag (`name`, `tag`, `me`) and `restricted` (the asker is locked; then only themselves are listed) - what the card's person chips and tabs are built from |
 | `GET /api/books/tolino` | status of the asking person's tolino account (`enabled` is false for people without a tolino; `reachable`, `logged_in`, `error`, `sent`) |
 | `POST /api/books/tolino` `{abs_item_id, force?}` (409 `already_sent` if it is still in the cloud; `force` replaces the cloud copy) | sends that item's EPUB/PDF to the Tolino Cloud (errors carry a `code`: `bad_type`, `no_ebook`, `too_large`, `captcha`, `login_backoff`, `unreachable`, …) |

@@ -33,6 +33,7 @@ CONF_IMPORT_TOLINO = "import_tolino"
 CONF_IMPORT_TOLINO_AUDIOBOOKS = "import_tolino_audiobooks"
 CONF_IMPORT_TOLINO_RADIOPLAYS = "import_tolino_radioplays"
 CONF_RESTRICT_BOOKS = "restrict_books"
+CONF_NOTIFY_RELEASES = "notify_releases"
 CONF_SYNC_PROGRESS = "sync_progress"
 CONF_SYNC_PROGRESS_WRITE = "sync_progress_write"
 
@@ -85,6 +86,14 @@ RESCUE_INTERVAL_SECONDS = 120
 SYNC_INTERVAL_SECONDS = 600
 AUTO_SEND_INTERVAL_SECONDS = 600
 IMPORT_INTERVAL_SECONDS = 600
+
+# New books by the authors of the library (releases.py)
+RELEASES_INTERVAL_SECONDS = 3600
+RELEASES_CACHE_SECONDS = 6 * 3600
+RELEASES_BACK_DAYS = 90
+RELEASES_AHEAD_DAYS = 365
+RELEASES_PUSH_WINDOW_DAYS = 30           # a book that came out longer ago is no news any more
+RELEASES_PUSH_HOURS = (9, 20)            # local time; outside it waits for the next morning
 
 # Chaptarr fallback search (second stage via Prowlarr + NZBGet, see chaptarr_fallback.py)
 FALLBACK_INTERVAL_SECONDS = 3600
