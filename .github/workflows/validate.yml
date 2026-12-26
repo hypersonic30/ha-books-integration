@@ -20,4 +20,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv venv --python 3.14 .venv && uv pip install --python .venv/bin/python pytest-homeassistant-custom-component
+      # Home Assistant pins its libraries in this file; pip alone takes the newest ones (habluetooth 10 broke every test with 2026.10).
+      - run: uv pip install --python .venv/bin/python -c .venv/lib/python3.14/site-packages/homeassistant/package_constraints.txt habluetooth
       - run: .venv/bin/python -m pytest -q
